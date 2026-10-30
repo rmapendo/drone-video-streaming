@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VISION WebRTC — Lecteur de flux</title>
+<style>
+:root{color-scheme:dark;--bg:#080d14;--panel:#111a27;--panel2:#0b121c;--line:#29384b;--text:#edf4fc;--muted:#9aabc0;--accent:#5ce0b6;--red:#ff9696}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 15% 0%,#17303b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(1050px,calc(100% - 30px));margin:0 auto;padding:30px 0}
+header{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:34px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.06em}
+.logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--accent);color:#07140f;font-size:22px}
+.brand small{display:block;color:var(--muted);font-weight:500;letter-spacing:0;font-size:12px}
+.pill{border:1px solid var(--line);border-radius:99px;padding:7px 11px;color:var(--muted);font-size:12px}
+h1{font-size:clamp(28px,5vw,43px);line-height:1.1;letter-spacing:-.04em;margin:0 0 12px}
+.intro{color:var(--muted);max-width:680px;margin:0 0 24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px #0003}
+.player{position:relative;aspect-ratio:16/9;background:#020509;display:grid;place-items:center}
+iframe{border:0;width:100%;height:100%;position:absolute;inset:0;background:#020509}
+.empty{padding:25px;text-align:center;max-width:440px;color:var(--muted)}
+.empty .play{font-size:35px;color:var(--accent);margin-bottom:10px}
+.empty strong{display:block;color:var(--text);font-size:16px;margin-bottom:6px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.bar strong{display:block;color:var(--text);font-size:13px;overflow-wrap:anywhere}
+.form{padding:20px}
+label{display:block;font-weight:700;font-size:12px;margin-bottom:8px;color:#cbd8e8}
+.inputrow{display:flex;gap:9px}
+input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:13px;color:var(--text);font:inherit;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #5ce0b61a}
+button{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:750;cursor:pointer}
+.primary{background:var(--accent);color:#07140f;white-space:nowrap}
+.secondary{background:#1b293a;color:var(--text);border:1px solid var(--line)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.note{color:var(--muted);font-size:12px;margin:9px 0 0}
+.msg{display:none;margin-top:14px;border:1px solid #38516c;background:#102033;border-radius:10px;padding:12px;font-size:13px;line-height:1.5}
+.msg.show{display:block}.msg.error{border-color:#754343;background:#2a171b;color:#ffc0c0}.msg.ok{border-color:#2e6658;background:#102820;color:#a6f1d8}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.tip{padding:16px;border:1px solid var(--line);border-radius:14px;background:#0d1520}
+.tip strong{display:block;margin-bottom:6px;font-size:13px}.tip span{color:var(--muted);font-size:12px;line-height:1.6}
+footer{text-align:center;color:#6f8198;font-size:11px;margin:24px 0 0}
+@media(max-width:650px){main{padding-top:18px}.pill{display:none}.inputrow{flex-direction:column}.inputrow button{width:100%}.grid{grid-template-columns:1fr}.form{padding:15px}.bar{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><div class="logo">▶</div><div>VISION <small>Lecteur de flux WebRTC</small></div></div>
+  <div class="pill">WEBRTC · HLS · HTTP</div>
+</header>
+<h1>Regarde tes flux vidéo<br>dans un seul lecteur.</h1>
+<p class="intro">Colle une URL de lecture comme celle de MediaMTX — par exemple <code>http://192.168.150.84:8889/live/webcam/</code> — puis charge-la dans le lecteur.</p>
+
+<section class="card">
+  <div class="player" id="player">
+    <div class="empty" id="empty"><div class="play">▷</div><strong>Le lecteur est prêt</strong>Entre l'adresse de ton flux ci-dessous et clique sur « Lire le flux ».</div>
+  </div>
+  <div class="bar"><div><strong id="streamName">Aucun flux chargé</strong><span id="status">En attente d'une URL</span></div><span>Lecteur intégré</span></div>
+  <div class="form">
+    <form id="form">
+      <label for="url">URL du flux vidéo</label>
+      <div class="inputrow">
+        <input id="url" type="url" value="http://192.168.150.84:8889/live/webcam/" placeholder="http://adresse:8889/chemin/" required>
+        <button class="primary" type="submit">▶ Lire le flux</button>
+      </div>
+      <p class="note">Pour MediaMTX WebRTC, utilise généralement l'URL HTTP de lecture qui se termine par le nom du flux. Le serveur doit être accessible depuis ton navigateur.</p>
+      <div class="controls">
+        <button class="secondary" type="button" id="reload">↻ Recharger</button>
+        <button class="secondary" type="button" id="open">↗ Ouvrir dans un onglet</button>
+        <button class="secondary" type="button" id="clear">✕ Effacer</button>
+      </div>
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+</section>
+
+<section class="grid">
+  <div class="tip"><strong>Si la vidéo ne se charge pas</strong><span>Vérifie que le PC est sur le réseau qui peut atteindre l'adresse IP du serveur, que le port 8889 est ouvert et que MediaMTX diffuse bien le chemin demandé.</span></div>
+  <div class="tip"><strong>Accès depuis Internet</strong><span>Une adresse privée comme 192.168.x.x fonctionne seulement sur un réseau qui sait joindre cette machine. Pour un accès externe, il faut une adresse publique ou un VPS et configurer le serveur média et le pare-feu.</span></div>
+  <div class="tip"><strong>Important : sécurité du navigateur</strong><span>Cette page intègre la page WebRTC de MediaMTX dans une iframe. Si le serveur interdit l'intégration, utilise le bouton « Ouvrir dans un onglet » ou configure les en-têtes du serveur.</span></div>
+  <div class="tip"><strong>Formats</strong><span>Ce lecteur est conçu pour les URL de page de lecture WebRTC comme MediaMTX. Les URL RTMP ne fonctionnent pas directement dans un navigateur ; elles doivent être converties en WebRTC ou HLS.</span></div>
+</section>
+<footer>VISION · Lecteur WebRTC/MediaMTX · Les identifiants et les autorisations éventuelles restent gérés par le serveur source.</footer>
+</main>
+<script>
+const form=document.getElementById('form');
+const urlInput=document.getElementById('url');
+const player=document.getElementById('player');
+const empty=document.getElementById('empty');
+const msg=document.getElementById('msg');
+const streamName=document.getElementById('streamName');
+const statusText=document.getElementById('status');
+let currentUrl='';
+function message(text,kind=''){msg.textContent=text;msg.className='msg show '+kind}
+function validUrl(value){
+  const u=new URL(value);
+  if(!['http:','https:'].includes(u.protocol)) throw new Error('Utilise une adresse commençant par http:// ou https://.');
+  return u.href;
+}
+function loadStream(value){
+  let u;
+  try{u=validUrl(value.trim())}catch(e){message(e.message||'URL invalide.','error');return}
+  currentUrl=u;
+  const old=player.querySelector('iframe');
+  if(old)old.remove();
+  empty.style.display='none';
+  const frame=document.createElement('iframe');
+  frame.src=u;
+  frame.title='Lecteur de flux vidéo';
+  frame.allow='autoplay; fullscreen; picture-in-picture; encrypted-media';
+  frame.allowFullscreen=true;
+  frame.referrerPolicy='no-referrer';
+  frame.addEventListener('load',()=>{statusText.textContent='Page de lecture chargée — vérifie que la vidéo démarre';message('La page du lecteur a été chargée. Si la vidéo reste noire, le serveur peut bloquer l’intégration ou le flux peut être indisponible. Essaie « Ouvrir dans un onglet ».','ok')});
+  frame.addEventListener('error',()=>{statusText.textContent='Erreur de chargement';message('Le navigateur n’a pas pu charger cette page. Vérifie l’adresse et l’accès réseau.','error')});
+  player.appendChild(frame);
+  streamName.textContent=u;
+  statusText.textContent='Connexion au lecteur…';
+  msg.className='msg';msg.textContent='';
+}
+form.addEventListener('submit',e=>{e.preventDefault();loadStream(urlInput.value)});
+document.getElementById('reload').addEventListener('click',()=>{if(currentUrl)loadStream(currentUrl);else message('Entre une URL avant de recharger.')});
+document.getElementById('open').addEventListener('click',()=>{try{const u=validUrl(urlInput.value.trim());window.open(u,'_blank','noopener,noreferrer')}catch(e){message(e.message,'error')}});
+document.getElementById('clear').addEventListener('click',()=>{const frame=player.querySelector('iframe');if(frame)frame.remove();empty.style.display='block';currentUrl='';streamName.textContent='Aucun flux chargé';statusText.textContent='En attente d’une URL';msg.className='msg';msg.textContent=''});
+// Charge automatiquement l'URL d'exemple au démarrage.
+loadStream(urlInput.value);
+</script>
+</body>
+</html>
